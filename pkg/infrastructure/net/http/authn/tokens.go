@@ -18,9 +18,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"uuid"
 
 	"github.com/coreos/go-oidc/v3/oidc"
-	"github.com/google/uuid"
 	"golang.org/x/oauth2"
 )
 
@@ -524,8 +524,8 @@ func (pt *phantomTokens) newSession() *session {
 	defer pt.mu.Unlock()
 
 	s := &session{
-		ID:           uuid.NewString(),
-		LoginState:   uuid.NewString(),
+		ID:           uuid.New().String(),
+		LoginState:   uuid.New().String(),
 		PKCEVerifier: oauth2.GenerateVerifier(),
 		TokenQueue:   []chan (*oauth2.Token){},
 	}
