@@ -396,7 +396,6 @@ func (pt *phantomTokens) getCookie(w http.ResponseWriter, r *http.Request) (*coo
 		pt.logger.Error(
 			"failed to decrypt and authenticate cookie data",
 			"name", pt.cookieName,
-			"value", cookie.Value,
 			"keysize", len(pt.secretKey),
 			"noncesize", nonceSize,
 			"err", err.Error(),
@@ -883,7 +882,9 @@ func (pt *phantomTokens) LogoutHandler() http.HandlerFunc {
 		pt.clearCookie(w)
 		s := pt.clearSession(cookie.SessionID)
 
-		if s != nil && s.Token.Valid() {
+		// The end session request is authenticated by the ID token, so it must
+		// not depend on whether the access token is still valid.
+		if s != nil && s.IDToken != "" && pt.endSessionEndpoint != "" {
 			logoutURL := pt.endSessionEndpoint + "?id_token_hint=" + s.IDToken + "&post_logout_redirect_uri="
 			logoutURL += url.QueryEscape(pt.appRoot)
 
