@@ -211,13 +211,28 @@ func NewPhantomTokenExchange(opts ...PhantomTokenOption) (PhantomTokenExchange, 
 	return pt, nil
 }
 
+// connectRetryInterval is the pause between attempts to reach the provider in Connect.
+var connectRetryInterval = 2 * time.Second
+
+// Connect discovers the provider at issuerURL and retries until it succeeds or ctx is
+// done. Cancelling ctx (or a deadline) stops the retries and returns an error that wraps the
+// context's cause; the caller owns the lifetime of the attempt.
 func (pt *phantomTokens) Connect(ctx context.Context, issuerURL string) error {
 	ctx = pt.providerClientContext(ctx)
 
 	provider, err := oidc.NewProvider(ctx, issuerURL)
 	for err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return fmt.Errorf("connect to oidc provider: %w (last error: %v)", ctxErr, err)
+		}
 		pt.logger.Info("failed to connect to oidc provider", "err", err.Error())
-		time.Sleep(2 * time.Second)
+		timer := time.NewTimer(connectRetryInterval)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return fmt.Errorf("connect to oidc provider: %w (last error: %v)", context.Cause(ctx), err)
+		case <-timer.C:
+		}
 		provider, err = oidc.NewProvider(ctx, issuerURL)
 	}
 
